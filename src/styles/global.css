@@ -107,7 +107,7 @@ a {
   color: var(--ink);
 }
 
-body[data-page='post'] .site-nav {
+body:not([data-page='album']) .site-nav {
   position: absolute;
 }
 

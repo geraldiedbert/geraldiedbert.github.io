@@ -2,7 +2,7 @@
 
 **Stack:** Bun (package manager) → Astro (static site generator) → plain CSS + GSAP → GitHub Actions → GitHub Pages.
 
-Runtime dependencies: `astro`, `gsap`. Nothing else.
+Runtime dependencies: `astro`, `gsap`. Nothing else. (The optional ChitChat tool adds a Python back end on Modal; see below.)
 
 ```
 Bun ──installs / runs──▶ Astro (Vite under the hood)
@@ -68,6 +68,16 @@ Bun is already installed locally, installs much faster, and replaces npm with on
 ### Hosting: GitHub Actions → GitHub Pages
 
 The old site was served by Pages' "legacy" branch mode (raw files from `main`). Astro needs a build step, so `.github/workflows/deploy.yml` builds with `withastro/action` and deploys with `actions/deploy-pages`. **Repo Settings → Pages → Source must be "GitHub Actions".**
+
+### ChitChat: a separate GPU back end on Modal
+
+`/chitchat/` is a static Astro page like the rest of the site. Its heavy work (Whisper transcription, Chatterbox voice cloning) runs in `backend/chitchat.py`, a Modal app with a T4 GPU that scales to zero when idle. The page calls it over HTTPS with an `X-App-Key` header; the URL and key are typed in once and kept in `localStorage`, so nothing secret is in the build.
+
+- The back end deploys on its own workflow (`deploy-backend.yml`), only when `backend/` changes. The site workflow ignores those paths.
+- No new site dependencies: the page uses `fetch`, `FormData` and `MediaRecorder` only.
+- `chitchat.ts` follows the lifecycle rule above. Teardown aborts in-flight requests, stops the microphone and revokes object URLs.
+
+Full setup and usage: [chitchat.md](chitchat.md).
 
 ## Input handling details
 

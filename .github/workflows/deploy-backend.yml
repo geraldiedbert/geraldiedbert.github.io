@@ -1,0 +1,43 @@
+name: Deploy back end to Modal
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch: {}
+
+concurrency:
+  group: modal-backend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Modal
+        run: pip install modal
+
+      - name: Save the app's secrets in Modal
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$APP_KEY" ]; then echo "::error::Add an APP_KEY repository secret first"; exit 1; fi
+          modal secret create chitchat-secrets APP_KEY="$APP_KEY" HF_TOKEN="${HF_TOKEN:-none}" --force
+
+      - name: Deploy
+        run: modal deploy backend/chitchat.py
+
+      - name: Download models into storage (first deploy takes a few minutes)
+        run: modal run backend/chitchat.py::download_models

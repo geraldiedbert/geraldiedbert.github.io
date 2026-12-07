@@ -27,6 +27,14 @@ There are no dev dependencies. TypeScript checking comes from Astro's built-in p
 | `withastro/action` | v6 (configured with `package-manager: bun@1.4.5`, `node-version: 24`) |
 | `actions/deploy-pages` | v5 |
 
+## ChitChat back end (`backend/chitchat.py`, not part of the site build)
+
+| Piece | Role |
+|---|---|
+| Modal (CLI `pip3 install modal`) | Runs and deploys the back end. Image: Debian + Python 3.11, `ffmpeg`, `chatterbox-tts`, `openai-whisper`, `soundfile`, `fastapi[standard]`, `python-multipart` |
+| `.github/workflows/deploy-backend.yml` | `actions/checkout@v7`, `actions/setup-python@v5`, then `modal deploy` |
+| Secrets | GitHub: `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `APP_KEY`, optional `HF_TOKEN`. Modal: `chitchat-secrets` (created by the workflow) |
+
 ## Recreate from scratch
 
 ```sh

@@ -40,7 +40,7 @@ The original version of this doc assumed a separate repo serving a plain `index.
 
 Runtime dependencies for the site stay `astro` and `gsap`. The page needs no new packages: it only uses `fetch`, `FormData`, `MediaRecorder` and `localStorage`.
 
-Optional: add `paths-ignore: ["backend/**", ".github/workflows/deploy-backend.yml"]` to `deploy.yml` so a back-end-only change doesn't rebuild the site.
+`deploy.yml` has `paths-ignore` for `backend/**` and `deploy-backend.yml`, so a back-end-only change doesn't rebuild the site.
 
 ---
 
@@ -48,20 +48,13 @@ Optional: add `paths-ignore: ["backend/**", ".github/workflows/deploy-backend.ym
 
 ### 1. Install the Modal command-line tool
 
-Your Mac has Python 3.13 with `pip3` (there is no plain `pip`). Either:
-
-```sh
-brew install uv
-uv tool install modal      # isolated install, recommended
-```
-
-or:
+Your Mac has Python 3.13 with `pip3` (there is no plain `pip`):
 
 ```sh
 pip3 install modal
 ```
 
-Check it works: `modal --version`. If it says "command not found" after `pip3`, use `python3 -m modal …` everywhere below.
+Check it works: `modal --version`. If it says "command not found", use `python3 -m modal …` everywhere below.
 
 ### 2. Log in to Modal
 
@@ -134,7 +127,7 @@ Both are remembered in that browser. For local site development, `bun run dev` s
 
 ## Using it
 
-- **Transcribe:** pick an MP3 and tap Transcribe. The text appears in step 3. Whisper sometimes mishears names, so check them.
+- **Transcribe:** pick an MP3 and tap Transcribe. The text appears in step 3. It is always transcribed as English (`LANGUAGE` in `backend/chitchat.py`). Whisper sometimes mishears names, so check them.
 - **Your voice:** 10–15 seconds of natural, clear speech with no music or echo. Only the first 15 seconds are used. Record once and save the file; you can reuse it every time.
 - **Writing the script:**
   - A new line gives a short pause (0.35 s), and a blank line a longer one (0.7 s).
@@ -159,7 +152,7 @@ Both are remembered in that browser. For local site development, `bun run dev` s
 | Problem | Fix |
 |---|---|
 | Workflow fails at "Save the app's secrets" | the `APP_KEY` secret is missing, or the Modal token secrets are misnamed (must be `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`) |
-| `modal: command not found` | use `python3 -m modal …`, or install with `uv tool install modal` |
+| `modal: command not found` | use `python3 -m modal …` instead |
 | Deploy log mentions a Hugging Face token / 401 | create a free read token at huggingface.co → Settings → Access Tokens, add it as `HF_TOKEN`, re-run the workflow |
 | Site says `401: Wrong access key` | the key in Connection settings doesn't match `APP_KEY` |
 | Site says `Failed to fetch` | wrong URL, or the back end is still waking up: wait a minute and try **Test & wake up** again |
@@ -172,7 +165,7 @@ You can change the settings at the top of `backend/chitchat.py` (GPU, gaps, paus
 
 ## Files
 
-These are the reference sources. When building, they map to the repo as described in [How this fits the site's architecture](#how-this-fits-the-sites-architecture): the markup goes into `src/pages/chitchat.astro` inside `Base.astro`, the CSS into its scoped `<style>`, and the script into `src/scripts/chitchat.ts` with mount/teardown on the Astro lifecycle events.
+These are the reference sources; the built versions live in the repo (`backend/chitchat.py` and the workflow are copied verbatim, so keep them in sync if you edit either). When building, they map to the repo as described in [How this fits the site's architecture](#how-this-fits-the-sites-architecture): the markup goes into `src/pages/chitchat.astro` inside `Base.astro`, the CSS into its scoped `<style>`, and the script into `src/scripts/chitchat.ts` with mount/teardown on the Astro lifecycle events.
 
 ### `index.html` → `src/pages/chitchat.astro` + `src/scripts/chitchat.ts`
 
@@ -365,7 +358,7 @@ These are the reference sources. When building, they map to the repo as describe
       const data = await res.json();
       $("script").value = data.text || "";
       store.set("cc_script", $("script").value);
-      setStatus(st, `Done ✓ Language detected: ${data.language || "unknown"}. Edit it in step 3.`);
+      setStatus(st, "Done ✓ Edit it in step 3.");
     } catch (e) { setStatus(st, "Transcription failed: " + e.message, true); }
     finally { busy($("transcribeBtn"), false); }
   });
@@ -523,6 +516,7 @@ image = (
 # ---------------------------------------------------------------- settings
 GPU = "T4"                 # cheapest GPU; "L4" is faster
 WHISPER_MODEL = "turbo"    # good accuracy, fast
+LANGUAGE = "en"            # transcribe as English (skips auto-detection); None = auto-detect
 REF_SECONDS = 15           # how much of your voice recording is used
 LINE_GAP = 0.35            # silence between lines (seconds)
 PARAGRAPH_GAP = 0.7        # silence at a blank line
@@ -635,7 +629,7 @@ class ChitChat:
             path = f.name
         try:
             with self.lock:
-                result = self.whisper.transcribe(path, fp16=True)
+                result = self.whisper.transcribe(path, fp16=True, language=LANGUAGE)
         finally:
             os.unlink(path)
         # Join Whisper's fragments; start a new paragraph after a gap of > 1.2 s.
@@ -743,6 +737,10 @@ on:
       - ".github/workflows/deploy-backend.yml"
   workflow_dispatch: {}
 
+concurrency:
+  group: modal-backend
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -750,7 +748,7 @@ jobs:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v5
         with:
