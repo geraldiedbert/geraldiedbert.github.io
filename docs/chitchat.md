@@ -1,6 +1,6 @@
 # ChitChat: listening-script studio
 
-A small website for making listening material for your students:
+A small tool on this site (`/chitchat/`) for making listening material for your students:
 
 1. Upload an MP3 and get an editable transcript.
 2. Upload or record 10–15 seconds of your own voice.
@@ -11,61 +11,124 @@ A small website for making listening material for your students:
 **How it fits together**
 
 ```
-GitHub Pages (index.html) ──HTTPS──▶ Modal (backend.py, T4 GPU)
-   your website, free                  Whisper "turbo"  → transcript
-                                       Chatterbox Turbo → your voice → MP3
-GitHub Actions (deploy.yml) ── deploys backend.py to Modal every time you change it
+GitHub Pages: geraldiedbert.github.io/chitchat/  ──HTTPS──▶  Modal: backend/chitchat.py (T4 GPU)
+   src/pages/chitchat.astro (built by Astro)                   Whisper "turbo"  → transcript
+                                                               Chatterbox Turbo → your voice → MP3
+
+push to main ─▶ deploy.yml          ─▶ builds the Astro site ─▶ GitHub Pages   (existing, unchanged)
+push to main ─▶ deploy-backend.yml  ─▶ modal deploy backend/chitchat.py        (only when backend/ changes)
 ```
 
 The back end sleeps when unused, so it costs nothing while idle. After a break, the first request takes a minute or two to wake it. It then stays warm for 5 minutes.
 
 ---
 
-## One-time setup
+## How this fits the site's architecture
 
-### 1. Create the repo files
+The original version of this doc assumed a separate repo serving a plain `index.html` from a branch. In this repo (see [architecture.md](architecture.md)) it is adapted as follows:
 
-Make a new GitHub repo (for example `chitchat`) and add the three files at the end of this document, with **exactly these paths**:
+| Original | In this repo | Why |
+|---|---|---|
+| `index.html` at the repo root | `src/pages/chitchat.astro` → `/chitchat/` | The site is built by Astro; a root `index.html` would be ignored. |
+| Inline `<style>` with its own `:root` palette | Scoped `<style>` in the page, using the tokens in `src/styles/global.css` where they fit | Plain CSS + global tokens is the site's convention. Astro scopes the styles to the page. |
+| Inline `<script>` in an IIFE, runs once | `src/scripts/chitchat.ts`, imported from a `<script>` tag. Mounts on `astro:page-load`, tears down on `astro:before-swap` | `<ClientRouter />` swaps pages without a reload. Teardown must stop any active recording (mic tracks), clear the record timer, and revoke object URLs. |
+| Page has its own `<html>` shell | Wrapped in `src/layouts/Base.astro` | Shared meta, nav and view transitions. |
+| `backend.py` at the repo root | `backend/chitchat.py` | Keeps Python out of the Astro tree. |
+| `.github/workflows/deploy.yml` | `.github/workflows/deploy-backend.yml` | `deploy.yml` is already the site's Pages workflow. |
+| Settings → Pages → "Deploy from a branch" | **Do not change.** Pages Source stays **GitHub Actions** | Switching it would stop the Astro build from deploying. |
+| `MODAL_TOKEN_ID` secret | Same name. The repo currently has `MODAL_TOKEN_NAME`, which nothing reads | The Modal CLI reads `MODAL_TOKEN_ID` from the environment. |
 
-| Path | What it is |
-|---|---|
-| `index.html` | the website |
-| `backend.py` | the Modal back end |
-| `.github/workflows/deploy.yml` | the auto-deploy workflow |
+Runtime dependencies for the site stay `astro` and `gsap`. The page needs no new packages: it only uses `fetch`, `FormData`, `MediaRecorder` and `localStorage`.
 
-On the GitHub website, use **Add file → Create new file**. Type the path into the name box, including the folders, e.g. `.github/workflows/deploy.yml`. Paste the code and commit.
+Optional: add `paths-ignore: ["backend/**", ".github/workflows/deploy-backend.yml"]` to `deploy.yml` so a back-end-only change doesn't rebuild the site.
 
-> Tip: add `deploy.yml` **last**, after the secrets in step 2. Otherwise the first run fails. That's harmless: you can re-run it from the Actions tab.
+---
 
-### 2. Repository secrets
+## One-time setup (step by step)
 
-Go to **Settings → Secrets and variables → Actions → New repository secret**:
+### 1. Install the Modal command-line tool
+
+Your Mac has Python 3.13 with `pip3` (there is no plain `pip`). Either:
+
+```sh
+brew install uv
+uv tool install modal      # isolated install, recommended
+```
+
+or:
+
+```sh
+pip3 install modal
+```
+
+Check it works: `modal --version`. If it says "command not found" after `pip3`, use `python3 -m modal …` everywhere below.
+
+### 2. Log in to Modal
+
+```sh
+modal token new
+```
+
+This opens your browser, and the token is saved to `~/.modal.toml`. That's for running `modal` from your Mac. GitHub needs its own copy (next step).
+
+### 3. Fix the GitHub repository secrets
+
+Run these in the repo folder (each one asks you to paste the value):
+
+```sh
+gh secret set MODAL_TOKEN_ID        # paste the ak-… token ID
+gh secret delete MODAL_TOKEN_NAME   # the misnamed one; nothing reads it
+gh secret set APP_KEY               # any password you invent, e.g. blue-tiger-42
+gh secret list                      # should show MODAL_TOKEN_ID, MODAL_TOKEN_SECRET, APP_KEY
+```
+
+If you don't have the `ak-…`/`as-…` pair to hand, make a new one at modal.com → Settings → API Tokens, and set `MODAL_TOKEN_SECRET` again too.
+
+You can do the same in the browser: **Settings → Secrets and variables → Actions**.
 
 | Name | Value | Needed? |
 |---|---|---|
-| `MODAL_TOKEN_ID` | Modal token ID (`ak-…`) | ✅ (already done) |
-| `MODAL_TOKEN_SECRET` | Modal token secret (`as-…`) | ✅ (already done) |
-| `APP_KEY` | any password you invent, e.g. `blue-tiger-42` | ✅ required |
+| `MODAL_TOKEN_ID` | Modal token ID (`ak-…`) | ✅ required (currently missing) |
+| `MODAL_TOKEN_SECRET` | Modal token secret (`as-…`) | ✅ already set |
+| `APP_KEY` | any password you invent | ✅ required (currently missing) |
 | `HF_TOKEN` | a free Hugging Face *read* token | only if the deploy log says a token is needed |
 
 `APP_KEY` stops strangers from using your back-end address and spending your Modal credits. You type the same password into the website once.
 
-### 3. Deploy the back end
+### 4. Create the Modal secret (for running from your Mac)
 
-Committing `backend.py` or `deploy.yml` starts the workflow automatically. You can also start it from **Actions → Deploy back end to Modal → Run workflow**.
+The GitHub workflow creates this secret on every deploy, but `modal serve` from your Mac needs it to exist first:
 
-- The first run takes about **5–10 minutes**: it builds the image and downloads the models. Later runs are faster.
-- When it's green, open the **Deploy** step's log and copy the URL ending in `.modal.run`, e.g. `https://yourname--chitchat-chitchat-web.modal.run`. You can also find it in the Modal dashboard under **Apps → chitchat**.
+```sh
+modal secret create chitchat-secrets APP_KEY=<same password as step 3> HF_TOKEN=none --force
+```
 
-### 4. Turn on the website
+### 5. Try the back end from your Mac (optional, once the files exist)
 
-Go to **Settings → Pages → Build and deployment**: Source **Deploy from a branch**, branch **main**, folder **/ (root)**, then Save.
-About a minute later your site is live at `https://<your-username>.github.io/<repo-name>/`.
+```sh
+modal run backend/chitchat.py::download_models   # first time: builds the image + caches models (5–10 min)
+modal serve backend/chitchat.py                  # prints a temporary https://…-dev.modal.run URL
+```
 
-### 5. Connect them
+`modal serve` keeps running and reloads when you save the file; Ctrl+C stops it. Check it from a second terminal:
 
-Open the site, then **Connection settings**. Paste the `.modal.run` URL and your `APP_KEY`, then tap **Test & wake up**.
-Both are remembered in that browser.
+```sh
+curl -H "X-App-Key: <your APP_KEY>" https://<the-dev-url>/health    # → {"ok":true}
+```
+
+The GPU code runs on Modal, never on your Mac, so this works without a GPU.
+
+### 6. Deploy the back end for real
+
+Push a change to `backend/` or `.github/workflows/deploy-backend.yml` to `main`. You can also run it from **Actions → Deploy back end to Modal → Run workflow**, or from your Mac with `modal deploy backend/chitchat.py`.
+
+- The first run takes about **5–10 minutes**. Later runs are faster.
+- When it's green, open the **Deploy** step's log and copy the URL ending in `.modal.run`, e.g. `https://yourname--chitchat-chitchat-web.modal.run`. You can also find it in the Modal dashboard under **Apps → chitchat**. This URL never changes.
+
+### 7. Connect the site
+
+The site deploys as usual through `deploy.yml`. Open `https://geraldiedbert.github.io/chitchat/`, then **Connection settings**. Paste the `.modal.run` URL and your `APP_KEY`, then tap **Test & wake up**.
+Both are remembered in that browser. For local site development, `bun run dev` serves the page at `http://localhost:4321/chitchat/` and talks to the same back end. CORS allows any origin.
 
 ---
 
@@ -85,7 +148,7 @@ Both are remembered in that browser.
 ## Costs and limits
 
 - Modal bills per second and charges nothing while idle. A T4 GPU is about $0.59 an hour, so making a few scripts a week normally fits inside the Starter plan's free monthly credit.
-- `max_containers=1` in `backend.py` means at most one GPU ever runs.
+- `max_containers=1` in `backend/chitchat.py` means at most one GPU ever runs.
 - **One voice per file.** For dialogues, generate each speaker separately and join the clips in an audio editor. A multi-voice version is a possible upgrade.
 - Very long scripts take a while. If one ever times out, split it into parts of a couple of minutes each.
 - Chatterbox adds an inaudible Resemble AI watermark to everything it generates.
@@ -95,20 +158,23 @@ Both are remembered in that browser.
 
 | Problem | Fix |
 |---|---|
-| Workflow fails at "Save the app's secrets" | the `APP_KEY` secret is missing, or the Modal token secrets are misnamed |
+| Workflow fails at "Save the app's secrets" | the `APP_KEY` secret is missing, or the Modal token secrets are misnamed (must be `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`) |
+| `modal: command not found` | use `python3 -m modal …`, or install with `uv tool install modal` |
 | Deploy log mentions a Hugging Face token / 401 | create a free read token at huggingface.co → Settings → Access Tokens, add it as `HF_TOKEN`, re-run the workflow |
 | Site says `401: Wrong access key` | the key in Connection settings doesn't match `APP_KEY` |
 | Site says `Failed to fetch` | wrong URL, or the back end is still waking up: wait a minute and try **Test & wake up** again |
 | Generation sounds unlike you | use a cleaner, longer (10–15 s) recording with a natural speaking style |
 | A tag is read out as words | that tag isn't supported. Remove it, or use `[pause]` instead |
 
-You can change the settings at the top of `backend.py` (GPU, gaps, pause length). Commit the change and GitHub redeploys it automatically.
+You can change the settings at the top of `backend/chitchat.py` (GPU, gaps, pause length). Commit the change and GitHub redeploys it automatically.
 
 ---
 
 ## Files
 
-### `index.html`
+These are the reference sources. When building, they map to the repo as described in [How this fits the site's architecture](#how-this-fits-the-sites-architecture): the markup goes into `src/pages/chitchat.astro` inside `Base.astro`, the CSS into its scoped `<style>`, and the script into `src/scripts/chitchat.ts` with mount/teardown on the Astro lifecycle events.
+
+### `index.html` → `src/pages/chitchat.astro` + `src/scripts/chitchat.ts`
 
 ```html
 <!DOCTYPE html>
@@ -417,12 +483,12 @@ You can change the settings at the top of `backend.py` (GPU, gaps, pause length)
 </html>
 ```
 
-### `backend.py`
+### `backend/chitchat.py`
 
 ```python
 """ChitChat back end: Whisper (transcription) + Chatterbox Turbo (voice-cloned TTS) on Modal.
 
-Deployed automatically by .github/workflows/deploy.yml.
+Deployed automatically by .github/workflows/deploy-backend.yml.
 Endpoints (all need the X-App-Key header when APP_KEY is set):
   GET  /health      -> {"ok": true}   (also wakes the GPU up)
   POST /transcribe  -> form: audio=<file>                      returns {"text", "language"}
@@ -664,7 +730,7 @@ class ChitChat:
         return api
 ```
 
-### `.github/workflows/deploy.yml`
+### `.github/workflows/deploy-backend.yml`
 
 ```yaml
 name: Deploy back end to Modal
@@ -673,8 +739,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "backend.py"
-      - ".github/workflows/deploy.yml"
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
   workflow_dispatch: {}
 
 jobs:
@@ -702,8 +768,8 @@ jobs:
           modal secret create chitchat-secrets APP_KEY="$APP_KEY" HF_TOKEN="${HF_TOKEN:-none}" --force
 
       - name: Deploy
-        run: modal deploy backend.py
+        run: modal deploy backend/chitchat.py
 
       - name: Download models into storage (first deploy takes a few minutes)
-        run: modal run backend.py::download_models
+        run: modal run backend/chitchat.py::download_models
 ```
