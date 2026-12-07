@@ -120,7 +120,7 @@ Push a change to `backend/` or `.github/workflows/deploy-backend.yml` to `main`.
 
 ### 7. Connect the site
 
-The back-end URL is built into the page (`DEFAULT_BACKEND` in `src/scripts/chitchat.ts`: `https://geraldiedbert--chitchat-chitchat-web.us-east.modal.run`, the URL `modal deploy` gives for workspace `geraldiedbert`). Open `https://geraldiedbert.github.io/chitchat/`, enter your `APP_KEY` as the **Password** in Connection settings, then tap **Test & wake up**. It is remembered in that browser.
+The back-end URL is built into the page (`DEFAULT_BACKEND` in `src/scripts/chitchat.ts`: `https://geraldiedbert--chitchat-chitchat-web.us-east.modal.run`, the URL `modal deploy` gives for workspace `geraldiedbert`). Open `https://geraldiedbert.github.io/chitchat/`, enter your `APP_KEY` in the **Password** box at the top, then tap **Test & wake up**. It is remembered in that browser.
 
 To test against `modal serve` instead, paste its `-dev.modal.run` URL under **Use a different back end**. Clear the field to go back to the default.
 
@@ -168,7 +168,7 @@ The page saves the password in their browser and removes it from the address bar
 | Workflow fails at "Save the app's secrets" | the `APP_KEY` secret is missing, or the Modal token secrets are misnamed (must be `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`) |
 | `modal: command not found` | use `python3 -m modal …` instead |
 | Deploy log mentions a Hugging Face token / 401 | create a free read token at huggingface.co → Settings → Access Tokens, add it as `HF_TOKEN`, re-run the workflow |
-| Site says `401: Wrong access key` | the key in Connection settings doesn't match `APP_KEY` |
+| Site says "Wrong password." | the password box doesn't match `APP_KEY` |
 | Site says `Failed to fetch` | wrong URL, or the back end is still waking up: wait a minute and try **Test & wake up** again |
 | Generation sounds unlike you | use a cleaner, longer (10–15 s) recording with a natural speaking style |
 | A tag is read out as words | that tag isn't supported. Remove it, or use `[pause]` instead |

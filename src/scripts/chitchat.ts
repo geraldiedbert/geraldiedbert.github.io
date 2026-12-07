@@ -113,11 +113,12 @@ function mount(root: HTMLElement) {
   ui.base.value = store.get(KEYS.base); // empty = use DEFAULT_BACKEND
   ui.key.value = store.get(KEYS.key);
   ui.script.value = store.get(KEYS.script);
-  if (!ui.key.value) ui.settings.open = true;
+  // A custom back end stays visible so it's obvious the default isn't in use.
+  if (ui.base.value) ui.settings.open = true;
   if (invited) setStatus(ui.connStatus, 'Password saved from your invite link ✓');
 
   on(ui.base, 'change', () => store.set(KEYS.base, ui.base.value.trim()));
-  on(ui.key, 'change', () => store.set(KEYS.key, ui.key.value));
+  on(ui.key, 'input', () => store.set(KEYS.key, ui.key.value));
   on(ui.script, 'input', () => store.set(KEYS.script, ui.script.value));
 
   const base = () => (ui.base.value.trim() || DEFAULT_BACKEND).replace(/\/+$/, '');
@@ -129,8 +130,8 @@ function mount(root: HTMLElement) {
 
   async function call(path: string, init: RequestInit = {}) {
     if (!ui.key.value) {
-      ui.settings.open = true;
-      throw new Error('Enter the password in Connection settings first.');
+      ui.key.focus();
+      throw new Error('Enter the password at the top of the page first.');
     }
     const res = await fetch(base() + path, {
       ...init,

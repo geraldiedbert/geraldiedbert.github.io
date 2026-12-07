@@ -15,19 +15,16 @@ import Base from '../layouts/Base.astro';
     </header>
 
     <section class="cc-card">
-      <details id="cc-settings">
-        <summary>Connection settings</summary>
-        <label for="cc-key">Password</label>
-        <input type="password" id="cc-key" autocomplete="off" />
-        <details class="cc-advanced">
-          <summary>Use a different back end</summary>
-          <label for="cc-base">Back-end URL (leave empty for the default)</label>
-          <input type="url" id="cc-base" autocomplete="off" spellcheck="false" />
-        </details>
-        <div class="cc-row">
-          <button type="button" id="cc-test">Test &amp; wake up</button>
-        </div>
-        <p class="cc-status" id="cc-conn-status" role="status"></p>
+      <h2><label for="cc-key" class="cc-h2-label">Password</label></h2>
+      <div class="cc-row cc-pass">
+        <input type="password" id="cc-key" autocomplete="current-password" placeholder="The password you were given" />
+        <button type="button" id="cc-test">Test &amp; wake up</button>
+      </div>
+      <p class="cc-status" id="cc-conn-status" role="status"></p>
+      <details class="cc-advanced" id="cc-settings">
+        <summary>Use a different back end</summary>
+        <label for="cc-base">Back-end URL (leave empty for the default)</label>
+        <input type="url" id="cc-base" autocomplete="off" spellcheck="false" />
       </details>
     </section>
 
@@ -248,6 +245,22 @@ import Base from '../layouts/Base.astro';
   details summary {
     cursor: pointer;
     font-weight: 600;
+  }
+  .cc-h2-label {
+    margin: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+  .cc-pass {
+    flex-wrap: nowrap;
+    margin-top: 0;
+  }
+  .cc-pass input {
+    flex: 1;
+    min-width: 0;
+  }
+  .cc-pass button {
+    flex: none;
   }
   .cc-advanced {
     margin-top: 12px;
