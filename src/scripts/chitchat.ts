@@ -37,6 +37,37 @@ const store = {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// ------------------------------------------------------------------ debug mode
+// Open /chitchat/?debug to show an on-screen log of every step (for phones without DevTools).
+const DEBUG = new URLSearchParams(location.search).has('debug');
+
+function createDebugPanel(root: HTMLElement) {
+  if (!DEBUG) return { log: (_: string) => {}, remove: () => {} };
+  const t0 = performance.now();
+  const panel = document.createElement('div');
+  panel.setAttribute('aria-live', 'polite');
+  panel.style.cssText =
+    'position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:45vh;overflow:auto;' +
+    'padding:8px 12px;background:#111;color:#b6f5c8;font:11px/1.45 ui-monospace,Menlo,monospace;' +
+    'white-space:pre-wrap;word-break:break-word;border-top:2px solid #3c3';
+  const head = document.createElement('div');
+  head.style.cssText = 'color:#fff;font-weight:700;margin-bottom:4px';
+  head.textContent = 'ChitChat debug log (screenshot this)';
+  panel.append(head);
+  root.append(panel);
+  root.style.paddingBottom = '50vh';
+  const log = (msg: string) => {
+    const line = document.createElement('div');
+    line.textContent = `[${((performance.now() - t0) / 1000).toFixed(1)}s] ${msg}`;
+    panel.append(line);
+    panel.scrollTop = panel.scrollHeight;
+  };
+  return { log, remove: () => panel.remove() };
+}
+
+const describeBlob = (b: Blob | null | undefined) =>
+  b ? `${b.size} bytes, type "${b.type || '(none)'}"${b instanceof File ? `, file "${b.name}"` : ''}` : 'none';
+
 function stamp() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
@@ -84,6 +115,27 @@ function mount(root: HTMLElement) {
 
   // One controller for every listener and fetch: aborting it is the whole teardown for those.
   const ac = new AbortController();
+  const debug = createDebugPanel(root);
+  const dbg = debug.log;
+  if (DEBUG) {
+    dbg(`page: ${location.href}`);
+    dbg(`browser: ${navigator.userAgent}`);
+    dbg(
+      `MediaRecorder: ${typeof MediaRecorder !== 'undefined' ? 'yes' : 'NO'}, webm/opus: ${
+        typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      }, mp4: ${typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('audio/mp4')}`,
+    );
+    dbg(`online: ${navigator.onLine}, visible: ${document.visibilityState}`);
+    const w = (type: string, fn: (e: Event) => void) => window.addEventListener(type, fn, { signal: ac.signal });
+    w('error', (e) => dbg(`WINDOW ERROR: ${(e as ErrorEvent).message}`));
+    w('unhandledrejection', (e) => dbg(`UNHANDLED REJECTION: ${String((e as PromiseRejectionEvent).reason)}`));
+    w('online', () => dbg('network: online'));
+    w('offline', () => dbg('network: OFFLINE'));
+    w('pagehide', () => dbg('page hidden (pagehide)'));
+    document.addEventListener('visibilitychange', () => dbg(`visibility: ${document.visibilityState}`), {
+      signal: ac.signal,
+    });
+  }
   const on = <K extends keyof HTMLElementEventMap>(
     el: HTMLElement,
     type: K,
@@ -129,11 +181,28 @@ function mount(root: HTMLElement) {
       ui.key.focus();
       throw new Error('Enter the password at the top of the page first.');
     }
-    const res = await fetch(DEFAULT_BACKEND + path, {
-      ...init,
-      signal: ac.signal,
-      headers: { 'X-App-Key': ui.key.value, ...(init.headers ?? {}) },
-    });
+    dbg(`fetch ${init.method ?? 'GET'} ${path}: sending…`);
+    const started = performance.now();
+    const waiting = DEBUG
+      ? window.setInterval(() => dbg(`  …still waiting for ${path} (${Math.round((performance.now() - started) / 1000)}s)`), 10000)
+      : 0;
+    let res: Response;
+    try {
+      res = await fetch(DEFAULT_BACKEND + path, {
+        ...init,
+        signal: ac.signal,
+        headers: { 'X-App-Key': ui.key.value, ...(init.headers ?? {}) },
+      });
+    } catch (e) {
+      dbg(`fetch ${path} FAILED after ${Math.round(performance.now() - started)}ms: ${(e as Error).name}: ${(e as Error).message}`);
+      throw e;
+    } finally {
+      clearInterval(waiting);
+    }
+    dbg(
+      `fetch ${path}: response ${res.status} after ${Math.round(performance.now() - started)}ms, ` +
+        `type "${res.headers.get('content-type')}", length ${res.headers.get('content-length') ?? '?'}`,
+    );
     if (!res.ok) {
       let detail = res.statusText;
       try {
@@ -153,6 +222,7 @@ function mount(root: HTMLElement) {
     try {
       await fn();
     } catch (e) {
+      dbg(`ERROR: ${(e as Error).name}: ${(e as Error).message}${ac.signal.aborted ? ' (page torn down)' : ''}`);
       if (ac.signal.aborted) return;
       let msg = (e as Error).message;
       if (msg.startsWith('401')) msg = 'Wrong password.';
@@ -160,7 +230,29 @@ function mount(root: HTMLElement) {
       setStatus(status, `${fail}: ${msg}`, true);
     } finally {
       btn.disabled = false;
+      dbg(`${btn.id}: finished, button enabled again`);
     }
+  }
+
+  /** Read a response body as a Blob; in debug mode, log download progress. */
+  async function readBlob(res: Response): Promise<Blob> {
+    if (!DEBUG || !res.body) return res.blob();
+    const reader = res.body.getReader();
+    const parts: BlobPart[] = [];
+    let got = 0;
+    let lastLog = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.byteLength;
+      if (got - lastLog > 16384) {
+        dbg(`  downloaded ${got} bytes…`);
+        lastLog = got;
+      }
+    }
+    dbg(`  download complete: ${got} bytes`);
+    return new Blob(parts, { type: res.headers.get('content-type') ?? 'audio/mpeg' });
   }
 
   function download(blob: Blob, name: string) {
@@ -285,6 +377,7 @@ function mount(root: HTMLElement) {
     on(slot.el.file, 'change', () => {
       const f = slot.el.file.files?.[0];
       if (f) {
+        dbg(`voice ${slot.n}: file chosen, ${describeBlob(f)}`);
         setVoice(slot, f);
         slot.el.info.textContent = '';
       }
@@ -300,8 +393,13 @@ function mount(root: HTMLElement) {
       try {
         slot.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (e) {
+        dbg(`voice ${slot.n}: microphone error: ${(e as Error).name}: ${(e as Error).message}`);
         slot.el.info.textContent = `Microphone not available: ${(e as Error).message}`;
         return;
+      }
+      if (DEBUG) {
+        const st = slot.stream.getAudioTracks()[0]?.getSettings();
+        dbg(`voice ${slot.n}: microphone on, ${st?.sampleRate ?? '?'} Hz, ${st?.channelCount ?? '?'} ch`);
       }
       if (ac.signal.aborted) return stopStream(slot);
 
@@ -311,14 +409,18 @@ function mount(root: HTMLElement) {
       r.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data);
       };
+      r.onerror = (e) => dbg(`voice ${slot.n}: recorder error: ${String((e as unknown as { error?: unknown }).error ?? e)}`);
       r.onstop = () => {
         stopStream(slot);
         if (ac.signal.aborted) return;
         slot.el.rec.textContent = '● Record again';
-        setVoice(slot, new Blob(chunks, { type: r.mimeType || 'audio/webm' }));
+        const rec = new Blob(chunks, { type: r.mimeType || 'audio/webm' });
+        dbg(`voice ${slot.n}: recorded ${chunks.length} chunks, ${describeBlob(rec)}`);
+        setVoice(slot, rec);
         slot.el.info.textContent = 'Recorded ✓';
       };
       r.start();
+      dbg(`voice ${slot.n}: recording, mimeType "${r.mimeType}"`);
 
       let s = 0;
       const show = () => (slot.el.info.innerHTML = `<span class="cc-recording">Recording… ${s}s</span>`);
@@ -433,9 +535,13 @@ function mount(root: HTMLElement) {
       for (const s of slots) {
         if (!s.blob) continue;
         const ext = (s.blob.type.split('/')[1] || 'webm').split(';')[0];
-        fd.append(s.id, s.blob, s.blob instanceof File ? s.blob.name : `${s.id}.${ext}`);
+        const filename = s.blob instanceof File ? s.blob.name : `${s.id}.${ext}`;
+        dbg(`generate: attaching ${s.id} as "${filename}", ${describeBlob(s.blob)}`);
+        fd.append(s.id, s.blob, filename);
       }
-      const blob = await (await call('/generate', { method: 'POST', body: fd })).blob();
+      dbg(`generate: ${text.length} chars, speed ${ui.speed.value}, default voice ${fallback}`);
+      const blob = await readBlob(await call('/generate', { method: 'POST', body: fd }));
+      dbg(`generate: got MP3, ${describeBlob(blob)}`);
 
       if (resultUrl) dropUrl(resultUrl);
       resultUrl = objectUrl(blob);
@@ -445,13 +551,31 @@ function mount(root: HTMLElement) {
       ui.download.download = `listening-${stamp()}.mp3`;
       ui.download.hidden = false;
       setStatus(ui.genStatus, 'Done ✓');
+      dbg('generate: player and download link shown');
     });
   });
+
+  if (DEBUG) {
+    for (const ev of ['loadedmetadata', 'canplay', 'error', 'stalled'] as const) {
+      on(ui.result, ev, () =>
+        dbg(`result audio: ${ev}${ev === 'error' ? ` (code ${ui.result.error?.code})` : ''}${
+          ev === 'loadedmetadata' ? `, ${ui.result.duration.toFixed(1)}s long` : ''
+        }`),
+      );
+    }
+    slots.forEach((s) =>
+      on(s.el.preview, 'loadedmetadata', () =>
+        dbg(`voice ${s.n}: preview is ${Number.isFinite(s.el.preview.duration) ? s.el.preview.duration.toFixed(1) + 's' : 'unknown length'}`),
+      ),
+    );
+    dbg('ready');
+  }
 
   return {
     root,
     destroy() {
       ac.abort();
+      debug.remove();
       for (const s of slots) {
         if (s.recorder?.state === 'recording') s.recorder.stop();
         stopStream(s);

@@ -183,6 +183,7 @@ The page saves the password in their browser and removes it from the address bar
 | Site says "Wrong password." | the password box doesn't match `APP_KEY` |
 | Site says `Failed to fetch` | wrong URL, or the back end is still waking up: wait a minute and try **Test & wake up** again |
 | Generation sounds unlike you | use a cleaner, longer (10–15 s) recording with a natural speaking style |
+| Something hangs on a phone (no DevTools) | open `/chitchat/?debug`: an on-screen log shows each step (recording format and size, request sent, response status, download progress, errors, page going to the background). Screenshot it |
 | A tag is read out as words | that tag isn't supported. Remove it, or use `[pause]` instead |
 
 You can change the settings at the top of `backend/chitchat.py` (GPU, gaps, pause length). Commit the change and GitHub redeploys it automatically.
