@@ -21,9 +21,12 @@ Reference: `design/references/album-gallery.png` · Code: `src/components/Album.
 - [x] Cards sit on a large circle; only the top arc is visible, edge cards tilt with the curve.
 - [x] Centre card is "active"; caption at the bottom centre (muted lead line + title).
 - [x] Near-white background, mono uppercase nav at top centre, thin vertical progress line on the right.
-- [x] The album loops (cards are cloned when there are too few to fill the arc).
-- [x] **Horizontal scroll** (trackpad / shift+wheel) rotates the wheel; vertical scroll is ignored.
-- [x] **Right-click and drag** (desktop) rotates the wheel; context menu suppressed on the album.
+- [x] The album loops infinitely in both directions (cards are cloned when there are too few to fill
+      the arc; the progress line wraps around instead of jumping back to the top).
+- [x] **Scroll** rotates the wheel: trackpad sideways swipe *and* mouse wheel (one notch = one card).
+      The page itself never scrolls.
+- [x] **Right-click and drag** (or Ctrl+click on a Mac) anywhere on the **ring** of cards, including the
+      gaps between them; context menu suppressed on the album.
 - [x] **Touch swipe** on mobile.
 - [x] Inertia + snapping so a card always settles in the centre.
 - [x] Left/right arrow keys; Tab focuses cards and brings them to the centre.
@@ -31,8 +34,9 @@ Reference: `design/references/album-gallery.png` · Code: `src/components/Album.
 ### 2. Record (click into a card) ✅
 Reference: `design/references/album-highlight.png`
 
-- [x] Clicking a card rotates it to the top, the other cards fly outward along the circle and fade,
-      and the record straightens and grows slightly in the centre.
+- [x] Only the **centre** card opens. Clicking an off-centre card just brings it to the centre;
+      a second click opens it.
+- [x] Opening: the other cards fly outward along the circle and fade, and the record grows slightly.
 - [x] Caption updates to the record's title.
 
 ### 3. Post (record → linear blog) ✅
@@ -48,7 +52,7 @@ Reference: `design/references/linear-blog.html` · Code: `src/pages/posts/[slug]
 ## State flow
 
 ```
-Album ──click card──▶ Record ──(auto, ~0.45s hold)──▶ Post (/posts/<slug>/)
+Album ──click centre card──▶ Record ──(auto, ~0.45s hold)──▶ Post (/posts/<slug>/)
   ▲                                                     │
   └────────── Back / click top-middle cover ────────────┘
 ```

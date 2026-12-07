@@ -10,7 +10,7 @@ This site is an **album**. Each card is a **record**, and opening one turns the 
 
 ## The album
 
-The cards sit on a large circle, and only its top arc fits on the screen. Scroll sideways with a trackpad, right-click and drag with a mouse, or swipe on a phone. The wheel snaps so one card always sits in the centre, and it loops forever.
+The cards sit on a large circle, and only its top arc fits on the screen. Scroll with a trackpad or mouse wheel, right-click and drag anywhere on the ring, or swipe on a phone. Click a card to bring it to the centre, then click again to open it. The wheel snaps so one card always sits in the centre, and it loops forever.
 
 ## The stack
 

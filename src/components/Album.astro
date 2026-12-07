@@ -42,11 +42,12 @@ const first = posts[0];
   }
 
   <p class="album-hint">
-    <span class="hint-fine">Scroll sideways or right-click &amp; drag</span>
+    <span class="hint-fine">Scroll, or right-click &amp; drag the ring</span>
     <span class="hint-touch">Swipe to browse</span>
   </p>
 
   <div class="album-progress" aria-hidden="true" style={`--count:${posts.length}`}>
+    <span data-progress></span>
     <span data-progress></span>
   </div>
 </section>
@@ -168,6 +169,7 @@ const first = posts[0];
     bottom: 76px;
     right: clamp(14px, 2.4vw, 36px);
     width: 1px;
+    overflow: hidden;
     background: var(--line);
   }
 
@@ -178,8 +180,12 @@ const first = posts[0];
     width: 1px;
     height: calc(100% / var(--count));
     background: var(--ink);
-    transform: translateY(calc(var(--p, 0) * 100%));
-    transition: transform 0.5s var(--ease-out);
+    will-change: transform;
+  }
+
+  .album.is-dragging,
+  .album.is-dragging .card {
+    cursor: grabbing;
   }
 </style>
 

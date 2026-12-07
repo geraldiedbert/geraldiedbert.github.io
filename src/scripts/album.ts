@@ -47,13 +47,14 @@ function mount(root: HTMLElement) {
   const wheel = root.querySelector<HTMLElement>('[data-wheel]')!;
   const leadEl = root.querySelector<HTMLElement>('[data-caption-lead]');
   const titleEl = root.querySelector<HTMLElement>('[data-caption-title]');
-  const progressEl = root.querySelector<HTMLElement>('[data-progress]');
+  const progressEls = [...root.querySelectorAll<HTMLElement>('[data-progress]')];
   const originals = [...wheel.querySelectorAll<HTMLAnchorElement>('[data-card]')];
   const count = originals.length;
   if (count === 0) return { root, destroy() {} };
 
   let cards: Card[] = [];
-  const geo = { radius: 800, stepDeg: 18, spacing: 300 };
+  // cy: circle centre (px from top of the album). band: half-thickness of the draggable ring.
+  const geo = { radius: 800, stepDeg: 18, spacing: 300, cy: 1200, band: 160 };
   const state = { pos: 0 };
   let target = 0;
   let activeLogical = -1;
@@ -71,9 +72,11 @@ function mount(root: HTMLElement) {
     geo.spacing = cardW * (vw < 640 ? 1.3 : 1.72);
     geo.stepDeg = (geo.spacing / geo.radius) * (180 / Math.PI);
     const centreY = Math.min(vh * 0.47, vh - cardH * 1.5);
+    geo.cy = centreY + geo.radius;
+    geo.band = cardH * 0.75; // a little thicker than the cards themselves
     root.style.setProperty('--card-w', `${cardW}px`);
     root.style.setProperty('--card-h', `${cardH}px`);
-    root.style.setProperty('--cy', `${centreY + geo.radius}px`);
+    root.style.setProperty('--cy', `${geo.cy}px`);
   }
 
   /** Clone the originals until the wheel covers MIN_ARC_DEG, so looping never shows a gap. */
@@ -119,6 +122,11 @@ function mount(root: HTMLElement) {
       s.zIndex = String(1000 - Math.round(Math.abs(rel) * 10));
     }
 
+    // Progress line loops with the wheel: a second segment enters from the top as the first leaves.
+    const p = mod(state.pos, count);
+    if (progressEls[0]) progressEls[0].style.transform = `translateY(${p * 100}%)`;
+    if (progressEls[1]) progressEls[1].style.transform = `translateY(${(p - count) * 100}%)`;
+
     const logical = mod(Math.round(state.pos), total) % count;
     if (logical !== activeLogical) setActive(logical);
   }
@@ -127,7 +135,6 @@ function mount(root: HTMLElement) {
     const first = activeLogical === -1;
     activeLogical = logical;
     const el = originals[logical];
-    progressEl?.style.setProperty('--p', String(logical));
     if (!leadEl || !titleEl) return;
     leadEl.textContent = el.dataset.lead ?? '';
     titleEl.textContent = el.dataset.title ?? '';
@@ -144,9 +151,15 @@ function mount(root: HTMLElement) {
   }
 
   let snapTimer = 0;
+  let lastDir = 0;
+  /** Snap to a card, leaning towards the direction of travel so one mouse-wheel notch moves one card. */
   function scheduleSnap(delay = 140) {
     window.clearTimeout(snapTimer);
-    snapTimer = window.setTimeout(() => glideTo(Math.round(target), 0.6), delay);
+    snapTimer = window.setTimeout(() => {
+      const lean = 0.15;
+      const snapped = lastDir > 0 ? Math.ceil(target - lean) : lastDir < 0 ? Math.floor(target + lean) : Math.round(target);
+      glideTo(snapped, 0.6);
+    }, delay);
   }
 
   /** Nearest instance (original or clone) of card `index` relative to the current position. */
@@ -157,13 +170,17 @@ function mount(root: HTMLElement) {
   // ---------------------------------------------------------------- input: wheel
 
   function onWheel(e: WheelEvent) {
+    e.preventDefault(); // the album page never scrolls; also blocks swipe-to-go-back
     if (opening) return;
     const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1;
     const dx = e.deltaX * unit;
-    // Only horizontal intent moves the album; vertical scrolling is ignored on purpose.
-    if (Math.abs(dx) <= Math.abs(e.deltaY * unit) || dx === 0) return;
-    e.preventDefault();
-    glideTo(target + dx / geo.spacing, 0.7);
+    const dy = e.deltaY * unit;
+    // Trackpads swipe sideways (deltaX); mouse wheels only scroll vertically (deltaY).
+    // Use whichever axis dominates, so both turn the wheel. Wheel down / swipe left = next card.
+    const d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+    if (d === 0) return;
+    lastDir = Math.sign(d);
+    glideTo(target + d / geo.spacing, 0.7);
     scheduleSnap();
   }
 
@@ -172,12 +189,24 @@ function mount(root: HTMLElement) {
   let drag: { id: number; x: number; pos: number; moved: boolean; samples: { x: number; t: number }[] } | null = null;
   let suppressClick = false;
 
+  /** True when a point lies on the ring of cards (the circle band), including the gaps between cards. */
+  function onRing(x: number, y: number) {
+    const r = root.getBoundingClientRect();
+    const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + geo.cy));
+    return Math.abs(d - geo.radius) <= geo.band;
+  }
+
   function onPointerDown(e: PointerEvent) {
     if (opening) return;
-    // Desktop: right button only. Touch / pen: any contact.
-    if (e.pointerType === 'mouse' && e.button !== 2) return;
+    if (e.pointerType === 'mouse') {
+      // Desktop: secondary button (right-click, or Ctrl+click on a Mac), anywhere on the ring.
+      const secondary = e.button === 2 || (e.button === 0 && e.ctrlKey);
+      if (!secondary || !onRing(e.clientX, e.clientY)) return;
+    }
+    // Touch / pen: any contact anywhere on the album.
     drag = { id: e.pointerId, x: e.clientX, pos: target, moved: false, samples: [{ x: e.clientX, t: e.timeStamp }] };
     root.setPointerCapture(e.pointerId);
+    root.classList.add('is-dragging');
     window.clearTimeout(snapTimer);
   }
 
@@ -187,6 +216,7 @@ function mount(root: HTMLElement) {
     if (Math.abs(dx) > 6) drag.moved = true;
     drag.samples.push({ x: e.clientX, t: e.timeStamp });
     if (drag.samples.length > 5) drag.samples.shift();
+    // Ring drag feels like turning a wheel: horizontal movement drives it.
     glideTo(drag.pos - dx / geo.spacing, 0.25, 'power2.out');
   }
 
@@ -194,6 +224,7 @@ function mount(root: HTMLElement) {
     if (!drag || e.pointerId !== drag.id) return;
     const { samples, moved } = drag;
     drag = null;
+    root.classList.remove('is-dragging');
     if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
     if (moved) {
       suppressClick = true;
@@ -213,6 +244,7 @@ function mount(root: HTMLElement) {
 
   function onKey(e: KeyboardEvent) {
     if (opening || e.altKey || e.ctrlKey || e.metaKey) return;
+    window.clearTimeout(snapTimer);
     if (e.key === 'ArrowRight') glideTo(Math.round(target) + 1, 0.6);
     else if (e.key === 'ArrowLeft') glideTo(Math.round(target) - 1, 0.6);
     else return;
@@ -234,7 +266,17 @@ function mount(root: HTMLElement) {
     e.preventDefault();
     if (suppressClick || opening) return;
     const card = cards.find((c) => c.el === el);
-    if (card) open(card);
+    if (!card) return;
+    // Only the centre card opens. Any other card is brought to the centre first;
+    // a second click then opens it.
+    const dest = nearest(card.index);
+    const isCentre = Math.round(dest) === Math.round(target) && Math.abs(state.pos - dest) < 0.5;
+    if (isCentre) open(card);
+    else {
+      window.clearTimeout(snapTimer);
+      lastDir = 0;
+      glideTo(Math.round(dest), 0.7);
+    }
   }
 
   function open(chosen: Card) {
@@ -312,6 +354,7 @@ function mount(root: HTMLElement) {
       gsap.killTweensOf(state);
       cards.forEach((c) => gsap.killTweensOf(c.fx));
       window.clearTimeout(snapTimer);
+      root.classList.remove('is-dragging');
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('pointerdown', onPointerDown);
       root.removeEventListener('pointermove', onPointerMove);
