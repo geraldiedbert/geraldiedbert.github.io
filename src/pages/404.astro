@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base page="plain" title="Not found">
+  <main class="nf">
+    <p class="nf-code">404</p>
+    <h1>This record isn’t in the album.</h1>
+    <a href="/">Back to the album</a>
+  </main>
+</Base>
+
+<style>
+  .nf {
+    min-height: 100dvh;
+    display: grid;
+    place-content: center;
+    gap: 12px;
+    padding: 0 var(--gutter);
+    text-align: center;
+  }
+  .nf-code {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 500;
+  }
+  a {
+    color: var(--muted);
+  }
+</style>

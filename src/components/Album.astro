@@ -1,0 +1,188 @@
+---
+import { site } from '../site';
+import { toneStyle, type Post } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+}
+
+const { posts } = Astro.props;
+const first = posts[0];
+---
+
+<section class="album" data-album aria-roledescription="carousel" aria-label="Album">
+  <div class="album-wheel" data-wheel>
+    {
+      posts.map((post, i) => (
+        <a
+          class="card"
+          href={`/posts/${post.id}/`}
+          data-card
+          data-index={i}
+          data-slug={post.id}
+          data-title={post.data.title}
+          data-lead={post.data.lead ?? site.defaultLead}
+          aria-label={`${post.data.title}, ${i + 1} of ${posts.length}`}
+        >
+          <span class="cover card-cover" style={toneStyle(post)}>
+            {post.data.cover && <img src={post.data.cover} alt="" loading="lazy" decoding="async" draggable="false" />}
+          </span>
+        </a>
+      ))
+    }
+  </div>
+
+  {
+    first && (
+      <p class="album-caption" aria-live="polite">
+        <span class="album-lead" data-caption-lead>{first.data.lead ?? site.defaultLead}</span>
+        <span class="album-title" data-caption-title>{first.data.title}</span>
+      </p>
+    )
+  }
+
+  <p class="album-hint">
+    <span class="hint-fine">Scroll sideways or right-click &amp; drag</span>
+    <span class="hint-touch">Swipe to browse</span>
+  </p>
+
+  <div class="album-progress" aria-hidden="true" style={`--count:${posts.length}`}>
+    <span data-progress></span>
+  </div>
+</section>
+
+<style>
+  .album {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+
+    /* Geometry defaults; album.ts overwrites these from the viewport. */
+    --card-w: 180px;
+    --card-h: 242px;
+    --cy: 1200px;
+  }
+
+  .album-wheel {
+    position: absolute;
+    inset: 0;
+  }
+
+  .card {
+    position: absolute;
+    left: 50%;
+    top: var(--cy);
+    width: var(--card-w);
+    height: var(--card-h);
+    margin: calc(var(--card-h) / -2) 0 0 calc(var(--card-w) / -2);
+    display: block;
+    border-radius: calc(var(--card-w) * 0.065);
+    will-change: transform;
+    -webkit-tap-highlight-color: transparent;
+    /* Hidden until album.ts positions it, so nothing flashes at the circle centre. */
+    visibility: hidden;
+  }
+
+  .card-cover {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    box-shadow:
+      0 1px 2px rgb(20 24 30 / 0.06),
+      0 12px 32px -12px rgb(20 24 30 / 0.22);
+    transition: filter 0.3s;
+  }
+
+  .card:hover .card-cover {
+    filter: brightness(1.04) saturate(1.05);
+  }
+
+  .card:focus-visible {
+    outline: none;
+  }
+
+  .card:focus-visible .card-cover {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+
+  .album-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: clamp(56px, 8vh, 96px);
+    margin: 0;
+    padding: 0 var(--gutter);
+    display: grid;
+    gap: 4px;
+    text-align: center;
+    line-height: 1.3;
+    pointer-events: none;
+  }
+
+  .album-lead {
+    color: var(--muted);
+    font-size: clamp(15px, 1.2vw, 19px);
+  }
+
+  .album-title {
+    color: var(--ink);
+    font-size: clamp(17px, 1.45vw, 23px);
+  }
+
+  .album-hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 22px;
+    margin: 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--faint);
+    pointer-events: none;
+  }
+
+  .hint-touch {
+    display: none;
+  }
+
+  @media not ((hover: hover) and (pointer: fine)) {
+    .hint-fine {
+      display: none;
+    }
+    .hint-touch {
+      display: inline;
+    }
+  }
+
+  .album-progress {
+    position: absolute;
+    top: 76px;
+    bottom: 76px;
+    right: clamp(14px, 2.4vw, 36px);
+    width: 1px;
+    background: var(--line);
+  }
+
+  .album-progress span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: calc(100% / var(--count));
+    background: var(--ink);
+    transform: translateY(calc(var(--p, 0) * 100%));
+    transition: transform 0.5s var(--ease-out);
+  }
+</style>
+
+<script>
+  import '../scripts/album';
+</script>

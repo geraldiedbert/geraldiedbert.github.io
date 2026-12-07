@@ -1,0 +1,38 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { site } from '../site';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** "album" locks the page to the viewport; "post" scrolls normally. */
+  page: 'album' | 'post' | 'plain';
+}
+
+const { title, description = site.description, page } = Astro.props;
+const fullTitle = title ? `${title} · ${site.name}` : site.name;
+const path = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <ClientRouter />
+  </head>
+  <body data-page={page}>
+    <nav class="site-nav" aria-label="Site" transition:name="site-nav">
+      <a href="/" aria-current={path === '/' ? 'page' : undefined}>Album</a>
+      <a href={site.github} rel="me">GitHub</a>
+    </nav>
+    <slot />
+  </body>
+</html>

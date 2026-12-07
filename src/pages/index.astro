@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import Album from '../components/Album.astro';
+import { getPosts } from '../lib/posts';
+
+const posts = await getPosts();
+---
+
+<Base page="album">
+  <main>
+    <h1 class="sr-only">Album</h1>
+    <Album posts={posts} />
+  </main>
+</Base>

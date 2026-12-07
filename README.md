@@ -1,28 +1,24 @@
-# Personal Portfolio Website
+# geraldiedbert.github.io
 
-This is my personal portfolio website, hosted on GitHub Pages. The website showcases my projects, skills, and experiences.
+Personal site. The front page is an **album**: a circular gallery of cards you browse sideways. Open a card and it becomes a **record**, then the page turns into a linear blog post.
 
-## Features
-- Responsive design
-- Project showcase
-- About section
-- Contact information
-- Blog section (coming soon)
+Built with **Bun + Astro + plain CSS + GSAP** and deployed to GitHub Pages by GitHub Actions.
 
-## Technologies Used
-- HTML5
-- CSS3
-- JavaScript
-- GitHub Pages for hosting
+```sh
+bun install
+bun run dev       # http://localhost:4321
+bun run build     # → dist/
+```
 
-## Local Development
-1. Clone this repository
-2. Open `index.html` in your browser
-3. Make changes to the files as needed
-4. Commit and push to GitHub to update the live site
+Write a post: add `src/content/posts/<slug>.md` (see [docs/todo.md](docs/todo.md#content-model-per-card--post) for frontmatter).
 
-## Deployment
-This site is automatically deployed to GitHub Pages when changes are pushed to the main branch.
+## Docs
+
+- [docs/todo.md](docs/todo.md): product plan and progress
+- [docs/architecture.md](docs/architecture.md): stack and decisions
+- [docs/directory.md](docs/directory.md): what lives where
+- [docs/dependencies.md](docs/dependencies.md): toolchain, packages, how to recreate
 
 ## License
-MIT License 
+
+MIT
