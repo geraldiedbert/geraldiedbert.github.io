@@ -17,10 +17,13 @@ import Base from '../layouts/Base.astro';
     <section class="cc-card">
       <details id="cc-settings">
         <summary>Connection settings</summary>
-        <label for="cc-base">Back-end URL (from Modal, ends in .modal.run)</label>
-        <input type="url" id="cc-base" placeholder="https://yourname--chitchat-chitchat-web.modal.run" autocomplete="off" spellcheck="false" />
-        <label for="cc-key">Access key (your APP_KEY secret)</label>
+        <label for="cc-key">Password</label>
         <input type="password" id="cc-key" autocomplete="off" />
+        <details class="cc-advanced">
+          <summary>Use a different back end</summary>
+          <label for="cc-base">Back-end URL (leave empty for the default)</label>
+          <input type="url" id="cc-base" autocomplete="off" spellcheck="false" />
+        </details>
         <div class="cc-row">
           <button type="button" id="cc-test">Test &amp; wake up</button>
         </div>
@@ -245,6 +248,14 @@ import Base from '../layouts/Base.astro';
   details summary {
     cursor: pointer;
     font-weight: 600;
+  }
+  .cc-advanced {
+    margin-top: 12px;
+  }
+  .cc-advanced summary {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
   }
 
   audio {

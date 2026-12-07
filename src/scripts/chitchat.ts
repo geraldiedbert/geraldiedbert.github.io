@@ -6,6 +6,9 @@
  * removes every listener, stops the microphone, and revokes object URLs.
  */
 
+/** The deployed Modal back end (`modal deploy backend/chitchat.py`). Not secret: APP_KEY protects it. */
+export const DEFAULT_BACKEND = 'https://geraldiedbert--chitchat-chitchat-web.us-east.modal.run';
+
 const KEYS = { base: 'cc_base', key: 'cc_key', script: 'cc_script' } as const;
 const MAX_RECORD_SECONDS = 20;
 
@@ -98,16 +101,26 @@ function mount(root: HTMLElement) {
   let resultUrl = '';
 
   // ---------------------------------------------------------------- settings
-  ui.base.value = store.get(KEYS.base);
+  // Invite links look like /chitchat/#key=<password>. The fragment never reaches a server;
+  // save the key and strip it from the address bar so it isn't left in history or screenshots.
+  const invited = new URLSearchParams(location.hash.slice(1)).get('key');
+  if (invited) {
+    store.set(KEYS.key, invited);
+    history.replaceState(history.state, '', location.pathname + location.search);
+  }
+
+  ui.base.placeholder = DEFAULT_BACKEND;
+  ui.base.value = store.get(KEYS.base); // empty = use DEFAULT_BACKEND
   ui.key.value = store.get(KEYS.key);
   ui.script.value = store.get(KEYS.script);
-  if (!ui.base.value) ui.settings.open = true;
+  if (!ui.key.value) ui.settings.open = true;
+  if (invited) setStatus(ui.connStatus, 'Password saved from your invite link ✓');
 
   on(ui.base, 'change', () => store.set(KEYS.base, ui.base.value.trim()));
   on(ui.key, 'change', () => store.set(KEYS.key, ui.key.value));
   on(ui.script, 'input', () => store.set(KEYS.script, ui.script.value));
 
-  const base = () => ui.base.value.trim().replace(/\/+$/, '');
+  const base = () => (ui.base.value.trim() || DEFAULT_BACKEND).replace(/\/+$/, '');
 
   function setStatus(el: HTMLElement, msg: string, isError = false) {
     el.textContent = msg;
@@ -115,9 +128,9 @@ function mount(root: HTMLElement) {
   }
 
   async function call(path: string, init: RequestInit = {}) {
-    if (!base()) {
+    if (!ui.key.value) {
       ui.settings.open = true;
-      throw new Error('Add your back-end URL in Connection settings first.');
+      throw new Error('Enter the password in Connection settings first.');
     }
     const res = await fetch(base() + path, {
       ...init,
@@ -144,7 +157,9 @@ function mount(root: HTMLElement) {
       await fn();
     } catch (e) {
       if (ac.signal.aborted) return;
-      setStatus(status, `${fail}: ${(e as Error).message}`, true);
+      let msg = (e as Error).message;
+      if (msg.startsWith('401')) msg = 'Wrong password.';
+      setStatus(status, `${fail}: ${msg}`, true);
     } finally {
       btn.disabled = false;
     }

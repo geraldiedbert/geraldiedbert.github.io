@@ -120,8 +120,22 @@ Push a change to `backend/` or `.github/workflows/deploy-backend.yml` to `main`.
 
 ### 7. Connect the site
 
-The site deploys as usual through `deploy.yml`. Open `https://geraldiedbert.github.io/chitchat/`, then **Connection settings**. Paste the `.modal.run` URL and your `APP_KEY`, then tap **Test & wake up**.
-Both are remembered in that browser. For local site development, `bun run dev` serves the page at `http://localhost:4321/chitchat/` and talks to the same back end. CORS allows any origin.
+The back-end URL is built into the page (`DEFAULT_BACKEND` in `src/scripts/chitchat.ts`: `https://geraldiedbert--chitchat-chitchat-web.us-east.modal.run`, the URL `modal deploy` gives for workspace `geraldiedbert`). Open `https://geraldiedbert.github.io/chitchat/`, enter your `APP_KEY` as the **Password** in Connection settings, then tap **Test & wake up**. It is remembered in that browser.
+
+To test against `modal serve` instead, paste its `-dev.modal.run` URL under **Use a different back end**. Clear the field to go back to the default.
+
+### 8. Share it
+
+Send people an invite link with the password after `#key=`:
+
+```
+https://geraldiedbert.github.io/chitchat/#key=<your APP_KEY>
+```
+
+The page saves the password in their browser and removes it from the address bar. The part after `#` is never sent to any server and is not in the code or repo. Or just tell them the password and let them type it in.
+
+- They use your Modal credit. Set a monthly budget in the Modal dashboard (**Settings → Usage & Billing**) so a leaked password can't run past it. `max_containers=1` already caps spend at one T4 (≈ $0.59/h).
+- To revoke everyone: `gh secret set APP_KEY` with a new password, re-run **Deploy back end to Modal**, and send new links.
 
 ---
 
