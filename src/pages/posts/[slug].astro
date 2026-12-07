@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { getPosts, toneStyle, type Post } from '../../lib/posts';
 import { site } from '../../site';
+import { motion } from '../../motion';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -18,11 +19,11 @@ const dateLabel = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'lon
 // Rise in on the way forward, sink out on the way back to the album.
 const articleAnim = {
   forwards: {
-    old: { name: 'fade-out', duration: '0.3s', easing: 'ease-out', fillMode: 'both' },
-    new: { name: 'rise-in', duration: '0.8s', delay: '0.15s', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fillMode: 'both' },
+    old: { name: 'fade-out', duration: `${motion.albumOut}s`, easing: 'ease-out', fillMode: 'both' },
+    new: { name: 'rise-in', duration: `${motion.articleIn}s`, delay: `${motion.articleInDelay}s`, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fillMode: 'both' },
   },
   backwards: {
-    old: { name: 'sink-out', duration: '0.35s', easing: 'ease-in', fillMode: 'both' },
+    old: { name: 'sink-out', duration: `${motion.articleOut}s`, easing: 'ease-in', fillMode: 'both' },
     new: { name: 'fade-out', duration: '0s', direction: 'reverse', fillMode: 'both' },
   },
 };

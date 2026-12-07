@@ -19,6 +19,7 @@ geraldiedbert.github.io/
 │  ├─ content/posts/*.md      ONE FILE = ONE CARD + ONE POST. The filename is the URL slug.
 │  ├─ content.config.ts       Post frontmatter schema (title, lead, date, order, tone, cover, draft)
 │  ├─ site.ts                 Site name, description, default caption lead, GitHub link
+│  ├─ motion.ts               All album → record → post animation timings (seconds)
 │  ├─ lib/posts.ts            getPosts() (sorted, drafts removed), toneStyle()
 │  ├─ layouts/Base.astro      <html> shell: meta, <ClientRouter />, global CSS, top nav
 │  ├─ components/Album.astro  Album markup + its scoped styles (cards, caption, hint, progress line)
@@ -46,7 +47,8 @@ Generated and ignored (see `.gitignore`): `node_modules/`, `dist/` (build output
 | Use a photo as a cover | Put it in `public/covers/` and set `cover: /covers/<file>` |
 | Change colours / fonts / spacing | `:root` tokens in `src/styles/global.css` |
 | Change the album's look | `<style>` in `src/components/Album.astro` |
-| Change wheel size, spacing, feel | `measure()` and the tween durations in `src/scripts/album.ts` |
+| Change wheel size, spacing, feel | `measure()` (size, spacing) and `EASE` / `EASE_DRAG` (glide feel) in `src/scripts/album.ts` |
 | Change the post layout | `src/pages/posts/[slug].astro` |
 | Change the nav | `src/layouts/Base.astro` |
-| Change the album → post animation | `open()` in `album.ts` + `articleAnim` in `[slug].astro` + keyframes in `global.css` |
+| Make the open animation faster / slower | `src/motion.ts` (one place for every duration) |
+| Change the album → post animation itself | `open()` in `album.ts` + `articleAnim` in `[slug].astro` + keyframes in `global.css` |

@@ -143,8 +143,9 @@ body[data-page='post'] .site-nav {
 /* ------------------------------------------------------------------
    View transitions (album -> post)
    ------------------------------------------------------------------ */
+/* Duration comes from src/motion.ts (set on <html> by Base.astro). */
 ::view-transition-group(*) {
-  animation-duration: 0.7s;
+  animation-duration: var(--vt-morph, 0.45s);
   animation-timing-function: var(--ease-out);
 }
 

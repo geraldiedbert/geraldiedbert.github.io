@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import { site } from '../site';
+import { motion } from '../motion';
 import '../styles/global.css';
 
 interface Props {
@@ -16,7 +17,7 @@ const path = Astro.url.pathname;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" style={`--vt-morph: ${motion.morph}s`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

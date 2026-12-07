@@ -23,10 +23,10 @@ Reference: `design/references/album-gallery.png` · Code: `src/components/Album.
 - [x] Near-white background, mono uppercase nav at top centre, thin vertical progress line on the right.
 - [x] The album loops infinitely in both directions (cards are cloned when there are too few to fill
       the arc; the progress line wraps around instead of jumping back to the top).
-- [x] **Scroll** rotates the wheel: trackpad sideways swipe *and* mouse wheel (one notch = one card).
-      The page itself never scrolls.
-- [x] **Right-click and drag** (or Ctrl+click on a Mac) anywhere on the **ring** of cards, including the
-      gaps between them; context menu suppressed on the album.
+- [x] **Vertical scroll** (mouse wheel / two-finger up-down) rotates the wheel, one notch = one card.
+      Sideways trackpad swipes are ignored. The page itself never scrolls.
+- [x] **Drag the ring** with the mouse (left or right button, or Ctrl+click) anywhere on the ring of
+      cards, including the gaps between them. A still click remains a click. Context menu suppressed.
 - [x] **Touch swipe** on mobile.
 - [x] Inertia + snapping so a card always settles in the centre.
 - [x] Left/right arrow keys; Tab focuses cards and brings them to the centre.
@@ -88,7 +88,5 @@ draft: false                 # optional, true hides it
 
 ## Open questions
 
-- **Left-click drag:** currently only right-click drags (as specified), and a plain left click opens
-  the record. Should left-click drag also be allowed?
 - **Record → Post timing:** currently automatic after a ~0.45s hold. Change to a second click?
 - What should the top nav contain beyond Album / GitHub?

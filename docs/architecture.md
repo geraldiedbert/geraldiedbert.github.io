@@ -44,9 +44,10 @@ Bun is already installed locally, installs much faster, and replaces npm with on
 
 ### GSAP (core only) for the album
 
-- One number, `state.pos` (wheel position in card units), is the single source of truth. It is never wrapped or reset; each card's angle is computed with a modular "shortest distance" from it, so the wheel loops infinitely in both directions without any jump. Every input (wheel, right-drag, touch, keys, focus, click) just tweens `state.pos` with `gsap.to`.
-- One `gsap.ticker` callback renders every card from `state.pos`:
-  `transform: rotate(angle) translateY(-radius) scale(s)`. Each card's untransformed centre sits at the circle's centre (below the viewport), so rotating then pushing out along the radius places it on the arc, already tilted to follow the curve.
+- Inputs never animate the cards directly. Every input (wheel, right-drag, touch, keys, focus, click) only moves a **`target`** position (in card units).
+- One `gsap.ticker` callback eases **`state.pos`** towards `target` every frame with frame-rate-independent exponential smoothing (`EASE` = 0.1 per 60fps frame, `EASE_DRAG` = 0.3 while dragging), then renders every card. Because the easing never restarts, retargeting mid-motion (another wheel event, the snap, a fling) is one continuous glide. There's no stop-and-go, which is what plain tweens produce when they're overwritten.
+- `pos` and `target` are never wrapped or reset. Each card's angle uses a modular "shortest distance" from `pos`, so the wheel loops infinitely in both directions without a seam.
+- Rendering: `transform: rotate(angle) translateY(-radius) scale(s)`. Each card's untransformed centre sits at the circle's centre (below the viewport), so rotating then pushing out along the radius places it on the arc, already tilted to follow the curve.
 - The record animation is a GSAP timeline over per-card effect values (`fx.angle`, `fx.opacity`, `fx.scale`) layered on top of the wheel position.
 - Plugins (Observer, Flip, ScrollTrigger) were considered and turned out to be unnecessary. Custom pointer handling was needed anyway for "right button only" dragging, and the record animation is simple enough without Flip. Only GSAP core is bundled (~27 KB gzipped).
 
@@ -55,6 +56,7 @@ Bun is already installed locally, installs much faster, and replaces npm with on
 - Each post is a real page (`/posts/<slug>/`): linkable, indexable, and Back/Forward work.
 - `<ClientRouter />` turns navigation into a same-document View Transition. The chosen card gets `view-transition-name: cover-<slug>` just before navigating, and the post header's small cover has the same name, so the browser morphs one into the other (the "album moves to the top-middle" effect). The article has a custom `rise-in` animation.
 - Coming back, the album reads the last slug from `sessionStorage`, starts on that card, and gives it the same transition name so the cover morphs back into the wheel.
+- All durations live in `src/motion.ts`: `album.ts` imports it, `[slug].astro` builds the article animation from it, and `Base.astro` writes `--vt-morph` onto `<html>` for the morph. On click, `album.ts` calls Astro's `prefetch()` so the post downloads while the record animates (`prefetch` is enabled in `astro.config.mjs` with hover prefetching off).
 - Browsers without View Transitions get Astro's animated fallback. `prefers-reduced-motion` collapses all motion.
 
 **Lifecycle rule:** pages swap without a full reload, so `album.ts` mounts on `astro:after-swap` (before the new snapshot is taken, so cards are already positioned) and on `astro:page-load`, and tears down on `astro:before-swap`. Any future page script that keeps state or listeners must follow the same pattern.
@@ -71,9 +73,9 @@ The old site was served by Pages' "legacy" branch mode (raw files from `main`). 
 
 | Input | Behaviour |
 |---|---|
-| Wheel / trackpad | The dominant axis drives the wheel: trackpad sideways swipe (`deltaX`) or mouse wheel (`deltaY`). All wheel events are `preventDefault`ed (the page never scrolls; also stops swipe-to-go-back). 140 ms after the last event it snaps, leaning in the direction of travel so one mouse-wheel notch always moves exactly one card. |
-| Right mouse button drag | Starts only on the **ring**: points whose distance from the circle centre is within `geo.band` of the radius, so the gaps between cards count too. Ctrl+click (Mac) counts as right-click. Pointer capture, fling from release velocity, then snap. Context menu is suppressed on the album. |
-| Left mouse button | Click on the **centre** card opens the record. Click on any other card brings it to the centre (a second click opens it). Left-drag does nothing (per spec). |
+| Wheel / trackpad | **Vertical only**: mouse wheel or two-finger up/down (`deltaY`) turns the wheel, scroll down = next card. Sideways swipes (`deltaX`-dominant events) are ignored. All wheel events are `preventDefault`ed (the page never scrolls; also stops swipe-to-go-back). 140 ms after the last event the target snaps to a card, leaning in the direction of travel; a burst always moves at least one card, so one notch = one card even on mice that report tiny deltas. |
+| Mouse drag on the ring | Any button (left, right, Ctrl+click) works, but only when the press starts on the **ring**: points whose distance from the circle centre is within `geo.band` of the radius, so the gaps between cards count too. A press becomes a drag after 6px of movement; pointer capture starts only then, so a still click still reaches the card. Native link dragging is blocked (`draggable=false` + `dragstart` prevented). Fling from release velocity, then snap. The cursor shows `grab` over the ring. Left-drag was added because a right-button drag is impractical on a Mac trackpad. |
+| Click | A click on the **centre** card (once the wheel has settled) opens the record. A click on any other card steps the wheel by that card's drawn offset from the centre, *added to the current target*, so rapid clicks keep stepping the same way and never reverse. A second click opens it. |
 | Touch / pen | Drag/swipe like right-drag; `touch-action: none` on the album. A tap opens the record; a swipe never opens one (click suppressed after >6px movement). |
-| Keyboard | ←/→ step one card. Tab focuses real cards (clones are `aria-hidden`, `tabindex=-1`) and brings them to centre. Enter opens. |
+| Keyboard | ←/→ step one card. Tab focuses real cards (clones are `aria-hidden`, `tabindex=-1`) and brings them to centre; only `:focus-visible` (keyboard) focus moves the wheel, since mouse presses also focus links. Enter opens. The album uses `overflow: clip` so focusing an off-screen card can't scroll it. |
 | Modifier click | Cmd/Ctrl/Shift-click falls through to the browser (open in new tab). |

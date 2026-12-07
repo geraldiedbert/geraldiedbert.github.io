@@ -23,6 +23,7 @@ const first = posts[0];
           data-title={post.data.title}
           data-lead={post.data.lead ?? site.defaultLead}
           aria-label={`${post.data.title}, ${i + 1} of ${posts.length}`}
+          draggable="false"
         >
           <span class="cover card-cover" style={toneStyle(post)}>
             {post.data.cover && <img src={post.data.cover} alt="" loading="lazy" decoding="async" draggable="false" />}
@@ -42,7 +43,7 @@ const first = posts[0];
   }
 
   <p class="album-hint">
-    <span class="hint-fine">Scroll, or right-click &amp; drag the ring</span>
+    <span class="hint-fine">Scroll, or drag the ring</span>
     <span class="hint-touch">Swipe to browse</span>
   </p>
 
@@ -56,7 +57,8 @@ const first = posts[0];
   .album {
     position: fixed;
     inset: 0;
-    overflow: hidden;
+    /* clip, not hidden: focusing an off-screen card must not scroll the album */
+    overflow: clip;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -181,6 +183,10 @@ const first = posts[0];
     height: calc(100% / var(--count));
     background: var(--ink);
     will-change: transform;
+  }
+
+  .album.on-ring {
+    cursor: grab;
   }
 
   .album.is-dragging,
